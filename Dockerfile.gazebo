@@ -1,0 +1,11 @@
+FROM ros:jazzy-ros-base
+RUN sed -i 's|http://|https://|g; s/Components: main restricted universe multiverse/Components: main universe/' /etc/apt/sources.list.d/ubuntu.sources \
+    && apt-get -o Acquire::Retries=2 -o Acquire::http::Timeout=15 -o Acquire::https::Timeout=15 update \
+    && apt-get -o Acquire::Retries=2 -o Acquire::http::Timeout=15 -o Acquire::https::Timeout=15 install -y --no-install-recommends \
+       ros-jazzy-ros-gz-bridge ros-jazzy-gz-sim-vendor ros-jazzy-gz-tools-vendor \
+    && rm -rf /var/lib/apt/lists/*
+WORKDIR /lab
+COPY . /lab/src/clearance_demo/
+RUN . /opt/ros/jazzy/setup.sh && colcon build --packages-select clearance_demo
+ENTRYPOINT ["/lab/src/clearance_demo/tools/run.sh"]
+CMD ["brake", "gazebo"]

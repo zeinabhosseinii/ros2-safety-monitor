@@ -6,12 +6,35 @@ jobs:
   scenarios:
     runs-on: ubuntu-latest
     strategy:
+      fail-fast: false
       matrix:
+        backend: [python, gazebo]
         scenario: [brake, coast]
+        minimum_clearance: ['0.5']
+        include:
+          - backend: python
+            scenario: brake
+            minimum_clearance: '0.8'
+          - backend: gazebo
+            scenario: brake
+            minimum_clearance: '0.8'
     steps:
       - uses: actions/checkout@v4
-      - run: docker build -t ros2-safety-monitor .
-      - run: docker run -d --name safety-monitor -p 127.0.0.1:8080:8080 ros2-safety-monitor ${{ matrix.scenario }}
-      - run: python3 tools/smoke.py ${{ matrix.scenario }}
+      - name: Build simulator image
+        env:
+          BACKEND: ${{ matrix.backend }}
+        run: |
+          dockerfile=Dockerfile
+          if [ "$BACKEND" = gazebo ]; then dockerfile=Dockerfile.gazebo; fi
+          docker build -f "$dockerfile" -t ros2-safety-monitor .
+      - name: Run scenario and check telemetry
+        env:
+          BACKEND: ${{ matrix.backend }}
+          SCENARIO: ${{ matrix.scenario }}
+          MINIMUM_CLEARANCE: ${{ matrix.minimum_clearance }}
+        run: |
+          docker run -d --name safety-monitor -p 127.0.0.1:8080:8080 \
+            ros2-safety-monitor "$SCENARIO" "$BACKEND" "$MINIMUM_CLEARANCE"
+          python3 tools/smoke.py "$SCENARIO" --backend "$BACKEND" --minimum-clearance "$MINIMUM_CLEARANCE"
       - if: always()
         run: docker logs safety-monitor

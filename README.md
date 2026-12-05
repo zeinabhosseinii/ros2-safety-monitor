@@ -2,36 +2,62 @@
 
 Observe a simulated mobile robot approaching a wall and see when its trajectory violates a minimum-clearance requirement. The live dashboard visualizes the robot, its safety boundary, and the margin stream it receives from ROS 2.
 
+![Recorded robot motion and safety margins in both scenarios](docs/clearance-demo.gif)
+
 ## Run locally
 
-With Docker running, execute these commands from the repository root:
+From the repository root, build and run the headless Gazebo Harmonic backend:
+
+```bash
+docker build -f Dockerfile.gazebo -t ros2-safety-monitor:gazebo .
+docker run --rm -it -p 127.0.0.1:8080:8080 ros2-safety-monitor:gazebo brake
+```
+
+Open [the live dashboard](http://localhost:8080). Stop the container with Ctrl+C, then replace the last argument with `coast` to run the violation scenario. In Gazebo, a differential-drive robot rolls towards a wall and receives a zero velocity command at a scripted position. The `coast` scenario stops past the clearance boundary, before reaching the wall.
+
+Use the lighter Python backend to reproduce the original fixed-step model:
 
 ```bash
 docker build -t ros2-safety-monitor .
 docker run --rm -it -p 127.0.0.1:8080:8080 ros2-safety-monitor brake
 ```
 
-Open [the dashboard](http://localhost:8080). The rolling chart retains the most recent 20 seconds of telemetry. Stop the container with Ctrl+C and run the second scenario:
+### Compare safety thresholds
+
+In either backend, pass a scenario, backend and minimum clearance in metres:
 
 ```bash
-docker run --rm -it -p 127.0.0.1:8080:8080 ros2-safety-monitor coast
+docker run --rm -it -p 127.0.0.1:8080:8080 ros2-safety-monitor brake python 0.8
 ```
 
-| Scenario | Expected final margin | Warning |
-| --- | ---: | --- |
-| Brake | +0.20 m | None |
-| Coast | −0.50 m | First violating sample captured |
+The nominal braking run stops with 0.70 m of actual clearance. Changing the requirement from 0.50 m to 0.80 m changes the verdict for the same trajectory. The launch argument also controls the threshold drawn on the dashboard.
+
+### Measured results
+
+The time of the first violation is wall-clock time since the first margin sample reached the dashboard. Exact times vary with scheduling.
+
+| Backend | Scenario | Required clearance | Minimum margin | First violation |
+| --- | --- | ---: | ---: | ---: |
+| Python | Brake | 0.50 m | +0.20 m | — |
+| Python | Coast | 0.50 m | −0.50 m | 2.26 s |
+| Python | Brake | 0.80 m | −0.10 m | 2.10 s |
+
+While a backend is running, run `python3 tools/smoke.py brake --backend gazebo` for the default Gazebo scenario. Use `--trace output.json` to record samples and `tools/render_trace.py` with Pillow to recreate the comparison GIF.
 
 ## How it works
 
 ```mermaid
 flowchart LR
-  S[Python corridor simulator] -->|/odom| M[C++ clearance monitor]
-  S -->|/odom| D[Python telemetry server]
+  G[Gazebo] -->|Gazebo odometry| B[ROS–Gazebo bridge]
+  B -->|/odom| M[C++ clearance monitor]
+  S[Python corridor simulator] -->|/odom| M
+  B -->|/odom| D[Python telemetry server]
+  S -->|/odom| D
   M -->|/clearance_margin and /rosout| D
-  D -->|HTTP JSON| B[Browser dashboard]
+  D -->|HTTP JSON| W[Browser dashboard]
 ```
 
+- `worlds/corridor.sdf` defines the Gazebo world and differential-drive robot. `config/bridge.yaml` connects Gazebo odometry and velocity commands to ROS 2.
 - `scripts/corridor_sim.py` integrates a one-dimensional braking model at 20 Hz and publishes ideal odometry.
 - `src/clearance_monitor.cpp` subscribes to odometry and evaluates `wall_x - robot_radius - center_x - minimum_clearance`. A negative value violates the requirement. The default safety boundary for the robot center is 2.30 m.
 - `dashboard/server.py` streams snapshots through a local HTTP endpoint. The browser polls for position, speed, margin and the recorded first warning. Pose and margin arrive on separate topics and are displayed as the latest observations from each.
@@ -49,4 +75,4 @@ docker exec -it "$(docker ps --filter ancestor=ros2-safety-monitor --format '{{.
 '
 ```
 
-The simulator uses a fixed wall and ideal odometry. The check applies to sampled poses in this model. Hardware deployment would require independently validated sensing, timing, dynamics and safety controls.
+Both backends use a fixed wall and ideal odometry. Gazebo odometry is derived from the simulated model pose. The check applies to sampled poses in this model. Hardware deployment would require independently validated sensing, timing, dynamics and safety controls.

@@ -10,6 +10,6 @@ target_compile_features(clearance_monitor PRIVATE cxx_std_17)
 ament_target_dependencies(clearance_monitor rclcpp nav_msgs std_msgs)
 
 install(TARGETS clearance_monitor DESTINATION lib/${PROJECT_NAME})
-install(PROGRAMS scripts/corridor_sim.py DESTINATION lib/${PROJECT_NAME})
-install(DIRECTORY launch DESTINATION share/${PROJECT_NAME})
+install(PROGRAMS scripts/corridor_sim.py scripts/scenario_driver.py DESTINATION lib/${PROJECT_NAME})
+install(DIRECTORY launch config worlds DESTINATION share/${PROJECT_NAME})
 ament_package()

@@ -1,4 +1,5 @@
 """Serve live ROS 2 telemetry to a local browser."""
+import argparse
 import json
 from collections import deque
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -17,10 +18,13 @@ PAGE = Path(__file__).with_name("index.html")
 
 
 class Telemetry(Node):
-    def __init__(self):
+    def __init__(self, clearance):
         super().__init__("safety_dashboard")
         self.lock = Lock()
-        self.start = monotonic()
+        self.clearance = clearance
+        self.start = None
+        self.minimum_margin = None
+        self.first_violation_seconds = None
         self.pose = None
         self.history = deque(maxlen=400)
         self.violation = None
@@ -37,7 +41,15 @@ class Telemetry(Node):
 
     def on_margin(self, message):
         with self.lock:
-            self.history.append([monotonic() - self.start, message.data])
+            now = monotonic()
+            if self.start is None:
+                self.start = now
+            elapsed = now - self.start
+            self.history.append([elapsed, message.data])
+            if self.minimum_margin is None or message.data < self.minimum_margin:
+                self.minimum_margin = message.data
+            if message.data < 0 and self.first_violation_seconds is None:
+                self.first_violation_seconds = elapsed
 
     def on_log(self, message):
         if message.name == "clearance_monitor" and message.msg.startswith("First clearance violation:"):
@@ -46,12 +58,22 @@ class Telemetry(Node):
 
     def snapshot(self):
         with self.lock:
-            return {"pose": self.pose, "history": list(self.history), "violation": self.violation}
+            return {
+                "pose": self.pose,
+                "history": list(self.history),
+                "violation": self.violation,
+                "minimum_clearance": self.clearance,
+                "minimum_margin": self.minimum_margin,
+                "first_violation_seconds": self.first_violation_seconds,
+            }
 
 
 def main():
-    rclpy.init()
-    telemetry = Telemetry()
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--minimum-clearance", type=float, default=0.5)
+    options = parser.parse_args()
+    rclpy.init(args=[])
+    telemetry = Telemetry(options.minimum_clearance)
 
     class Handler(BaseHTTPRequestHandler):
         def do_GET(self):
