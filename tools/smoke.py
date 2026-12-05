@@ -17,7 +17,8 @@ def main():
 
     final_x = {"brake": 2.1, "coast": 2.6 if args.backend == "gazebo" else 2.8}
     expected = 2.8 - args.minimum_clearance - final_x[args.scenario]
-    tolerance = 0.06 if args.backend == "gazebo" else 0.001
+    # The Gazebo model can overshoot and rebound after velocity is set to zero.
+    tolerance = 0.10 if args.backend == "gazebo" else 0.001
     deadline = monotonic() + 40
     state = None
     samples = []
@@ -34,6 +35,8 @@ def main():
             if (abs(state["pose"]["speed"]) < 0.02
                     and abs(margin - expected) < tolerance
                     and abs(state["minimum_margin"] - expected) < tolerance
+                    and (state["minimum_margin"] < 0) == (expected < 0)
+                    and (state["first_violation_seconds"] is not None) == (expected < 0)
                     and bool(state["violation"]) == (expected < 0)):
                 print(json.dumps({
                     "backend": args.backend,
