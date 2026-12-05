@@ -1,0 +1,15 @@
+cmake_minimum_required(VERSION 3.16)
+project(clearance_demo)
+find_package(ament_cmake REQUIRED)
+find_package(rclcpp REQUIRED)
+find_package(nav_msgs REQUIRED)
+find_package(std_msgs REQUIRED)
+
+add_executable(clearance_monitor src/clearance_monitor.cpp)
+target_compile_features(clearance_monitor PRIVATE cxx_std_17)
+ament_target_dependencies(clearance_monitor rclcpp nav_msgs std_msgs)
+
+install(TARGETS clearance_monitor DESTINATION lib/${PROJECT_NAME})
+install(PROGRAMS scripts/corridor_sim.py DESTINATION lib/${PROJECT_NAME})
+install(DIRECTORY launch DESTINATION share/${PROJECT_NAME})
+ament_package()

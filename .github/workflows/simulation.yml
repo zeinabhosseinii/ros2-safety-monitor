@@ -1,0 +1,17 @@
+name: ROS 2 simulation
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  scenarios:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        scenario: [brake, coast]
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build -t ros2-safety-lab .
+      - run: docker run -d --name safety-lab -p 127.0.0.1:8080:8080 ros2-safety-lab ${{ matrix.scenario }}
+      - run: python3 tools/smoke.py ${{ matrix.scenario }}
+      - if: always()
+        run: docker logs safety-lab
