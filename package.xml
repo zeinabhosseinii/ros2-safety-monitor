@@ -3,7 +3,7 @@
   <name>clearance_demo</name>
   <version>0.1.0</version>
   <description>Runtime clearance monitoring for a simulated mobile robot.</description>
-  <maintainer email="maintainers@example.org">Safety Lab contributors</maintainer>
+  <maintainer email="maintainers@example.org">Safety Monitor contributors</maintainer>
   <license>MIT</license>
   <buildtool_depend>ament_cmake</buildtool_depend>
   <depend>rclcpp</depend>

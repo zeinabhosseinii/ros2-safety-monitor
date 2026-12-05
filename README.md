@@ -1,4 +1,4 @@
-# ROS 2 Safety Lab
+# ROS 2 Runtime Safety Monitor
 
 Observe a simulated mobile robot approaching a wall and see when its trajectory violates a minimum-clearance requirement. The live dashboard visualizes the robot, its safety boundary, and the margin stream it receives from ROS 2.
 
@@ -7,14 +7,14 @@ Observe a simulated mobile robot approaching a wall and see when its trajectory 
 With Docker running, execute these commands from the repository root:
 
 ```bash
-docker build -t ros2-safety-lab .
-docker run --rm -it -p 127.0.0.1:8080:8080 ros2-safety-lab brake
+docker build -t ros2-safety-monitor .
+docker run --rm -it -p 127.0.0.1:8080:8080 ros2-safety-monitor brake
 ```
 
 Open [the dashboard](http://localhost:8080). The rolling chart retains the most recent 20 seconds of telemetry. Stop the container with Ctrl+C and run the second scenario:
 
 ```bash
-docker run --rm -it -p 127.0.0.1:8080:8080 ros2-safety-lab coast
+docker run --rm -it -p 127.0.0.1:8080:8080 ros2-safety-monitor coast
 ```
 
 | Scenario | Expected final margin | Warning |
@@ -42,7 +42,7 @@ flowchart LR
 In a second terminal while the container is running:
 
 ```bash
-docker exec -it "$(docker ps --filter ancestor=ros2-safety-lab --format '{{.ID}}' | head -n 1)" bash -c '
+docker exec -it "$(docker ps --filter ancestor=ros2-safety-monitor --format '{{.ID}}' | head -n 1)" bash -c '
   source /opt/ros/jazzy/setup.bash
   ros2 topic info /odom --verbose
   ros2 topic echo /clearance_margin --once
