@@ -2,7 +2,7 @@
 
 Observe a simulated mobile robot approaching a wall and see when its trajectory violates a minimum-clearance requirement. The live dashboard visualizes the robot, its safety boundary, and the margin stream it receives from ROS 2.
 
-![Recorded robot motion and safety margins in both scenarios](docs/clearance-demo.gif)
+![Gazebo robot motion and safety margins rendered from recorded ROS 2 telemetry](docs/clearance-demo.gif)
 
 ## Run locally
 
@@ -30,7 +30,7 @@ In either backend, pass a scenario, backend and minimum clearance in metres:
 docker run --rm -it -p 127.0.0.1:8080:8080 ros2-safety-monitor brake python 0.8
 ```
 
-The nominal braking run stops with 0.70 m of actual clearance. Changing the requirement from 0.50 m to 0.80 m changes the verdict for the same trajectory. The launch argument also controls the threshold drawn on the dashboard.
+In the Python backend, the braking run stops with 0.70 m of actual clearance. Changing the requirement from 0.50 m to 0.80 m changes the verdict for the same trajectory. The launch argument also controls the threshold drawn on the dashboard.
 
 ### Measured results
 
@@ -41,6 +41,11 @@ The time of the first violation is wall-clock time since the first margin sample
 | Python | Brake | 0.50 m | +0.20 m | — |
 | Python | Coast | 0.50 m | −0.50 m | 2.26 s |
 | Python | Brake | 0.80 m | −0.10 m | 2.10 s |
+| Gazebo | Brake | 0.50 m | +0.14 m | — |
+| Gazebo | Coast | 0.50 m | −0.36 m | 4.65 s |
+| Gazebo | Brake | 0.80 m | −0.16 m | 4.05 s |
+
+The Gazebo measurements and GIF use data from the [GitHub Actions verification run](https://github.com/zeinabhosseinii/ros2-safety-monitor/actions/runs/47552657704).
 
 While a backend is running, run `python3 tools/smoke.py brake --backend gazebo` for the default Gazebo scenario. Use `--trace output.json` to record samples and `tools/render_trace.py` with Pillow to recreate the comparison GIF.
 
