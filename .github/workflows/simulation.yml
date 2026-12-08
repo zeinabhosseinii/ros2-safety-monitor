@@ -36,6 +36,9 @@ jobs:
             docker stop "$id"
             trap - EXIT
           done
+      - name: Sweep Gazebo braking delays
+        if: matrix.backend == 'gazebo'
+        run: bash tools/brake_sweep.sh ros2-safety-monitor traces
       - uses: actions/upload-artifact@v4
         with:
           name: ${{ matrix.backend }}-telemetry

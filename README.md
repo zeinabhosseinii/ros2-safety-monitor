@@ -49,6 +49,33 @@ The Gazebo measurements and GIF use data from the [GitHub Actions verification r
 
 While a backend is running, run `python3 tools/smoke.py brake --backend gazebo` for the default Gazebo scenario. Use `--trace output.json` to record samples and `tools/render_trace.py` with Pillow to recreate the comparison GIF.
 
+## Braking-delay experiment in Gazebo
+
+Keep the clearance requirement fixed at 0.50 m and run one fresh simulation per delay:
+
+```bash
+bash tools/brake_sweep.sh ros2-safety-monitor:gazebo
+```
+
+All four runs use the `brake` scenario. The driver latches a brake request when odometry first reaches x = 2.10 m, continues publishing the approach speed for the configured delay, and then publishes zero velocity. It times the delay using Gazebo odometry timestamps, so the delay is measured in simulation seconds. The sweep prints JSON with the minimum observed margin and first violation time, and stores sampled telemetry in `traces/`. The Actions workflow runs the same sweep.
+
+Measured in a local Docker run:
+
+| Brake delay (simulation s) | Minimum margin | First violation (wall-clock s) |
+| ---: | ---: | ---: |
+| 0.0 | +0.141 m | — |
+| 0.2 | +0.041 m | — |
+| 0.6 | −0.160 m | 4.65 s |
+| 0.9 | −0.309 m | 4.81 s |
+
+Violation time is measured from the first dashboard margin sample. The four trials only establish the verdicts for these sampled delays.
+
+To observe one trial with the dashboard, pass the delay as the fourth argument after the image name:
+
+```bash
+docker run --rm -it -p 127.0.0.1:8080:8080 ros2-safety-monitor:gazebo brake gazebo 0.5 0.6
+```
+
 ## How it works
 
 ```mermaid

@@ -11,12 +11,16 @@ def main():
     parser.add_argument("scenario", choices=["brake", "coast"])
     parser.add_argument("--backend", choices=["python", "gazebo"], default="python")
     parser.add_argument("--minimum-clearance", type=float, default=0.5)
+    parser.add_argument("--brake-delay", type=float, default=0.0)
+    parser.add_argument("--expect-violation", choices=["yes", "no"])
     parser.add_argument("--url", default="http://127.0.0.1:8080")
     parser.add_argument("--trace", type=Path)
     args = parser.parse_args()
 
     final_x = {"brake": 2.1, "coast": 2.6 if args.backend == "gazebo" else 2.8}
-    expected = 2.8 - args.minimum_clearance - final_x[args.scenario]
+    expected_x = final_x[args.scenario] + 0.5 * args.brake_delay
+    expected = 2.8 - args.minimum_clearance - expected_x
+    expect_violation = expected < 0 if args.expect_violation is None else args.expect_violation == "yes"
     # The Gazebo model can overshoot and rebound after velocity is set to zero.
     tolerance = 0.10 if args.backend == "gazebo" else 0.001
     deadline = monotonic() + 40
@@ -35,13 +39,14 @@ def main():
             if (abs(state["pose"]["speed"]) < 0.02
                     and abs(margin - expected) < tolerance
                     and abs(state["minimum_margin"] - expected) < tolerance
-                    and (state["minimum_margin"] < 0) == (expected < 0)
-                    and (state["first_violation_seconds"] is not None) == (expected < 0)
-                    and bool(state["violation"]) == (expected < 0)):
+                    and (state["minimum_margin"] < 0) == expect_violation
+                    and (state["first_violation_seconds"] is not None) == expect_violation
+                    and bool(state["violation"]) == expect_violation):
                 print(json.dumps({
                     "backend": args.backend,
                     "scenario": args.scenario,
                     "clearance": args.minimum_clearance,
+                    "brake_delay": args.brake_delay,
                     "minimum_margin": state["minimum_margin"],
                     "first_violation_seconds": state["first_violation_seconds"],
                     "warning": state["violation"],
